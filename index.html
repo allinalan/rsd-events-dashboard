@@ -1900,7 +1900,10 @@ function periodYear(y) {
     long: closed ? `Full year ${y}` : `${y} so far · ${thruText(ns.length, sf)}` };
 }
 // The same point in an earlier year as an open period p: its campaigns through p.k, plus the same months when p has them.
-function samePoint(py, p) { return periodThru(py, p.k, p.sf && hasSoFar(py)); }
+// When p has months so far and that year's same months are not on file there is no same point (null), never the
+// campaigns alone: that compared Sep–Nov 2026 + C1–C2 with C1–C2 2025 (2026-12-10, Alan: "Build both").
+const sameMonthsMissing = (py, p) => !!(p && p.sf && !hasSoFar(py));
+function samePoint(py, p) { return sameMonthsMissing(py, p) ? null : periodThru(py, p.k, p.sf); }
 function periodAll() {
   const open = !yearClosed(LAST_YEAR);
   return { kind: 'all', years: CAMP_YEARS, parts: CAMPAIGNS_AVAILABLE.slice(),
@@ -2030,6 +2033,8 @@ function compareFor(p, fam) {
   const py = p.year - 1;
   if (!CAMP_YEARS.includes(py)) return null;
   if (fam === 'annual') return { period: periodYear(py), mode: 'growth' };
+  // Months so far with last year's same months not on file: no comparison at all, rather than an uneven one.
+  if (sameMonthsMissing(py, p)) return null;
   if (p.kind === 'camp') return { period: periodCamp(py, p.n), mode: 'growth' };
   if (p.kind === 'thru') return { period: samePoint(py, p), mode: 'growth' };
   if (fam === 'event') return p.closed ? { period: periodYear(py), mode: 'growth' } : { period: samePoint(py, p), mode: 'growth' };
@@ -2394,13 +2399,17 @@ const shownYears = () => CAMP_YEARS.filter(y => y === STATE.season || (y < STATE
 
 // The period each year is shown at: the season as it stands; an earlier year at the same point while
 // the season is open and the toggle is on, otherwise its full year.
+// Same point needs every earlier year on the page to have the season's months so far on file; otherwise
+// those years show their full year (progress, never an uneven growth figure). Untick a year to get it back.
+const sameMissingYears = () => { const s = seasonP(); return s.sf ? shownYears().filter(y => y < STATE.season && !hasSoFar(y)) : []; };
+const samePointOn = () => !seasonP().closed && STATE.samePoint && !sameMissingYears().length;
 function viewPeriod(y) {
   const s = seasonP();
   if (y === STATE.season) return s;
-  return (!s.closed && STATE.samePoint) ? samePoint(y, s) : periodYear(y);
+  return samePointOn() ? samePoint(y, s) : periodYear(y);
 }
 // An open season against full prior years is progress ("70% of 2025"), not growth. Averages still compare.
-const shareMode = metric => { const s = seasonP(); return !s.closed && !STATE.samePoint && !isAvgMetric(metric); };
+const shareMode = metric => { const s = seasonP(); return !s.closed && !samePointOn() && !isAvgMetric(metric); };
 // Why a Total Sales figure is missing: the campaigns in that period with no workbook.
 function missingWb(p) {
   if (p.kind === 'year' && p.closed && yearHasFY(p.year)) return '';
@@ -2426,9 +2435,11 @@ function deltaPill(cur, prior, metric) {
 function renderTotalControls() {
   const s = seasonP(), earlier = earlierYears();
   // An off switch can't be tapped on, so it carries its reason as a tip (aria-disabled, as segHtml does)
-  const sameOff = s.closed || !earlier.length;
+  const missing = sameMissingYears();
+  const sameOff = s.closed || !earlier.length || missing.length > 0;
   const sameTip = s.closed ? 'A closed season compares full years'
     : !earlier.length ? 'Nothing earlier to compare with'
+    : missing.length ? `${SO_FAR.months} ${missing.join(' and ')} ${missing.length > 1 ? 'aren\'t' : 'isn\'t'} on file yet, so those years show their full year`
     : `On: earlier years through ${thruText(s.k)}, like for like. Off: their full year`;
   const el = document.getElementById('t-ctl');
   const opt = (list, sel) => list.map(y => `<option value="${y}"${y === sel ? ' selected' : ''}>${y}</option>`).join('');
@@ -2439,14 +2450,14 @@ function renderTotalControls() {
       ? `<select class="ctl" id="t-bench" aria-label="Compare to">${opt(earlier, STATE.bench)}</select>`
       : tipBtn('cb-v', '—', 'Nothing earlier on file', 'Nothing to compare with')}</div>
     <div class="cb-spacer"></div>
-    <span class="sw-wrap"><button type="button" class="switch${!s.closed && STATE.samePoint ? ' on' : ''}" id="t-same" role="switch" aria-checked="${!s.closed && STATE.samePoint}"${sameOff ? ` aria-disabled="true" data-tip="${sameTip}"` : ''}>
+    <span class="sw-wrap"><button type="button" class="switch${samePointOn() ? ' on' : ''}" id="t-same" role="switch" aria-checked="${samePointOn()}"${sameOff ? ` aria-disabled="true" data-tip="${sameTip}"` : ''}>
       <span>Same point${s.closed ? '' : `<span class="lg-only"> (${thruText(s.k)})</span>`}</span><span class="sw-track"><span class="sw-knob"></span></span></button>${infoI(sameTip)}</span>
     ${earlier.length ? `<div class="cb-group cb-show"><span class="cb-k">Show</span><div class="pills" id="t-compare" aria-label="Years shown">${earlier.map(y =>
       `<button type="button" data-y="${y}" class="${STATE.compare.has(y) ? 'active' : ''}" aria-pressed="${STATE.compare.has(y)}"${y === STATE.bench ? ' data-tip="The comparison year is always shown"' : ''}>${y}</button>`).join('')}</div></div>` : ''}`;
   document.getElementById('t-season').onchange = e => setSeason(+e.target.value);
   const bench = document.getElementById('t-bench');
   if (bench) bench.onchange = e => { STATE.bench = +e.target.value; STATE.compare.add(STATE.bench); renderAll(); };
-  document.getElementById('t-same').onclick = () => { STATE.samePoint = !STATE.samePoint; renderAll(); };
+  document.getElementById('t-same').onclick = () => { if (sameMissingYears().length) return; STATE.samePoint = !STATE.samePoint; renderAll(); };
   el.querySelectorAll('#t-compare button').forEach(b => b.onclick = () => {
     const y = +b.dataset.y;
     if (y === STATE.bench) return;
@@ -2467,7 +2478,7 @@ function renderTotalHeadline() {
     cur = teamValue(s, metric); prior = teamValue(pb, metric);
   }
   if (cur === null || prior === null) { el.innerHTML = `<span class="hl-main">${s.label}</span><span class="hl-sub">No figure to compare with ${b} yet.</span>`; return; }
-  const scope = s.closed ? 'full years' : STATE.samePoint ? `same point: ${thruText(s.k)}` : `${thruText(s.k)} vs ${b} full year`;
+  const scope = s.closed ? 'full years' : samePointOn() ? `same point: ${thruText(s.k)}` : `${thruText(s.k)} vs ${b} full year`;
   let main;
   if (shareMode(metric)) {
     const left = 3 - s.k;
@@ -2571,7 +2582,7 @@ function renderTotalTable() {
   const mode = GRID_STATE['t-grid'], s = seasonP(), b = STATE.bench, years = shownYears();
   const periods = Object.fromEntries(years.map(y => [y, viewPeriod(y)]));
   document.getElementById('t-table-title').textContent =
-    `${({ cpo: 'CPO', avg: 'Avg Order', orders: 'Orders' })[mode]} by Category · ${s.closed ? 'full year' : (STATE.samePoint ? 'through ' + thruText(s.k) : s.label + ' vs full years')}`;
+    `${({ cpo: 'CPO', avg: 'Avg Order', orders: 'Orders' })[mode]} by Category · ${s.closed ? 'full year' : (samePointOn() ? 'through ' + thruText(s.k) : s.label + ' vs full years')}`;
   const seasonEvent = teamStats(s, 'total_event');
   const rows = GRID_ROWS.map(row => {
     const stats = Object.fromEntries(years.map(y => [y, teamStats(periods[y], row.key)]));
@@ -2657,7 +2668,7 @@ function renderTotalLeaderboard() {
 
   document.getElementById('t-lb-context').innerHTML =
     `<strong>${tlbLabel(metric)}</strong> · ${s.label}` +
-    (b ? ` vs ${b}${s.closed ? '' : STATE.samePoint ? ` ${thruText(s.k)}` : ' full year'}` : '') +
+    (b ? ` vs ${b}${s.closed ? '' : samePointOn() ? ` ${thruText(s.k)}` : ' full year'}` : '') +
     ` · ${ranked.length} of ${MASTER.length} reps` + (priorGap ? ` · ${b} ${priorGap.replace(/^needs/, 'needs the')}` : '');
 
   const fmt = isAvgMetric(metric) ? (v => fmtCurrency(v)) : fmtMoneyFit;
@@ -4184,7 +4195,7 @@ function renderHeader() {
     txt = `Products · ${pYearLabel(y)}${by ? ' · vs ' + by : ''}`;
   } else if (STATE.view === 'total') {
     const sp = seasonP();
-    txt = `${STATE.season} season${STATE.bench ? ' · vs ' + STATE.bench : ''}${STATE.bench && !sp.closed ? (STATE.samePoint ? ' · same point ' + thruText(sp.k) : ' · full years') : ''}`;
+    txt = `${STATE.season} season${STATE.bench ? ' · vs ' + STATE.bench : ''}${STATE.bench && !sp.closed ? (samePointOn() ? ' · same point ' + thruText(sp.k) : ' · full years') : ''}`;
   } else {
     const p = repPeriod(), c = compareFor(p, 'event');
     txt = STATE.selectedRep + ' · ' + (p.long || p.label) + (c ? ' · vs ' + c.period.year : '');
