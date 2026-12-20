@@ -71,7 +71,11 @@ window.DASHBOARD_DATA = {
         2026
       ],
       "pulled_at": "2026-12-08T14:06:20-07:00",
-      "total_sales": true
+      "total_sales": true,
+      "totals_years": [
+        2024,
+        2025
+      ]
     },
     "universe": "master-list",
     "standings": {
@@ -1003,6 +1007,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 186009.5,
+          "orders": 201
+        },
+        "2025": {
+          "cpo": 192387,
+          "orders": 133
+        }
       }
     },
     "Adam Jeffrey": {
@@ -1845,6 +1859,16 @@ window.DASHBOARD_DATA = {
             "orders": 48,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 32850,
+          "orders": 49
+        },
+        "2025": {
+          "cpo": 22132.5,
+          "orders": 43
         }
       }
     },
@@ -2689,6 +2713,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 92726.25,
+          "orders": 182
+        },
+        "2025": {
+          "cpo": 109625,
+          "orders": 150
+        }
       }
     },
     "Alec Luyendyk": {
@@ -3532,6 +3566,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 115128,
+          "orders": 155
+        },
+        "2025": {
+          "cpo": 98200.5,
+          "orders": 114
+        }
       }
     },
     "Cameron Couts": {
@@ -4216,6 +4260,16 @@ window.DASHBOARD_DATA = {
             "orders": 111,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 35522.25,
+          "orders": 80
+        },
+        "2025": {
+          "cpo": 46456.25,
+          "orders": 90
         }
       }
     },
@@ -5050,6 +5104,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 59606.5,
+          "orders": 87
+        },
+        "2025": {
+          "cpo": 33261.75,
+          "orders": 70
+        }
       }
     },
     "Craig Coker": {
@@ -5828,6 +5892,16 @@ window.DASHBOARD_DATA = {
             "orders": 9,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 17677.75,
+          "orders": 28
+        },
+        "2025": {
+          "cpo": 8005.75,
+          "orders": 14
         }
       },
       "standings_ytd": {
@@ -6680,6 +6754,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 67023.75,
+          "orders": 134
+        },
+        "2025": {
+          "cpo": 68312,
+          "orders": 119
+        }
       }
     },
     "Jason Jeffrey": {
@@ -7522,6 +7606,16 @@ window.DASHBOARD_DATA = {
             "orders": 137,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 52275.25,
+          "orders": 68
+        },
+        "2025": {
+          "cpo": 110536.5,
+          "orders": 127
         }
       }
     },
@@ -9177,6 +9271,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 53861.75,
+          "orders": 78
+        },
+        "2025": {
+          "cpo": 47351.25,
+          "orders": 88
+        }
       }
     },
     "Johnathan Parker": {
@@ -10011,6 +10115,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 45545.75,
+          "orders": 58
+        },
+        "2025": {
+          "cpo": 100171.5,
+          "orders": 152
+        }
       }
     },
     "Kendall Gooch": {
@@ -10646,6 +10760,12 @@ window.DASHBOARD_DATA = {
             "orders": 47,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2025": {
+          "cpo": 17629,
+          "orders": 29
         }
       }
     },
@@ -11479,6 +11599,16 @@ window.DASHBOARD_DATA = {
             "orders": 140,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 115946.75,
+          "orders": 152
+        },
+        "2025": {
+          "cpo": 142577.25,
+          "orders": 135
         }
       }
     },
@@ -12323,6 +12453,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 181984.75,
+          "orders": 263
+        },
+        "2025": {
+          "cpo": 191680,
+          "orders": 241
+        }
       }
     },
     "Matthew Aragon": {
@@ -13095,6 +13235,16 @@ window.DASHBOARD_DATA = {
             "orders": 63,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 3611,
+          "orders": 10
+        },
+        "2025": {
+          "cpo": 24812.25,
+          "orders": 35
         }
       }
     },
@@ -15541,6 +15691,16 @@ window.DASHBOARD_DATA = {
             "events": 0
           }
         }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 30306,
+          "orders": 82
+        },
+        "2025": {
+          "cpo": 54913.5,
+          "orders": 109
+        }
       }
     },
     "Sean Potter": {
@@ -16378,6 +16538,16 @@ window.DASHBOARD_DATA = {
             "orders": 52,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 48335,
+          "orders": 94
+        },
+        "2025": {
+          "cpo": 44785,
+          "orders": 84
         }
       }
     },
@@ -17221,6 +17391,16 @@ window.DASHBOARD_DATA = {
             "orders": 68,
             "events": 0
           }
+        }
+      },
+      "so_far_totals": {
+        "2024": {
+          "cpo": 63569.25,
+          "orders": 138
+        },
+        "2025": {
+          "cpo": 46395,
+          "orders": 141
         }
       }
     }
