@@ -2394,15 +2394,19 @@ const unwrapSeg = html => html.replace(/^<div class="pills"[^>]*>/, '').replace(
 // ==========================================================================
 const seasonP = () => periodYear(STATE.season);
 const earlierYears = () => CAMP_YEARS.filter(y => y < STATE.season);
-// Years on the page, oldest first: the season plus the compare chips that are on.
-const shownYears = () => CAMP_YEARS.filter(y => y === STATE.season || (y < STATE.season && STATE.compare.has(y)));
+// Years on the page, oldest first: the season plus the compare chips that are on, less any year Same point can't match.
+const shownYears = () => CAMP_YEARS.filter(y => y === STATE.season || (y < STATE.season && STATE.compare.has(y) && !(samePointOn() && noMatch(y))));
 
 // The period each year is shown at: the season as it stands; an earlier year at the same point while
 // the season is open and the toggle is on, otherwise its full year.
-// Same point needs every earlier year on the page to have the season's months so far on file; otherwise
-// those years show their full year (progress, never an uneven growth figure). Untick a year to get it back.
-const sameMissingYears = () => { const s = seasonP(); return s.sf ? shownYears().filter(y => y < STATE.season && !hasSoFar(y)) : []; };
-const samePointOn = () => !seasonP().closed && STATE.samePoint && !sameMissingYears().length;
+// Same point needs the year it is compared to to have the season's months so far on file (2026-12-23). Any other year
+// without them is left out while it is on, and said, so one missing year never turns it off and nothing uneven shows.
+// When the comparison year itself has none, it is off and every year shows in full (progress, never growth).
+const noMatch = y => y < STATE.season && sameMonthsMissing(y, seasonP());
+const samePointOn = () => !seasonP().closed && STATE.samePoint && !!STATE.bench && !noMatch(STATE.bench);
+const leftOut = () => samePointOn() ? earlierYears().filter(y => STATE.compare.has(y) && noMatch(y)) : [];
+const yearsAnd = ys => ys.length < 3 ? ys.join(' and ') : `${ys.slice(0, -1).join(', ')} and ${ys[ys.length - 1]}`;
+const leftOutText = ys => `${yearsAnd(ys)} ${ys.length > 1 ? 'are' : 'is'} left out: no ${SO_FAR.months} on file for ${ys.length > 1 ? 'them' : 'it'}`;
 function viewPeriod(y) {
   const s = seasonP();
   if (y === STATE.season) return s;
@@ -2435,12 +2439,12 @@ function deltaPill(cur, prior, metric) {
 function renderTotalControls() {
   const s = seasonP(), earlier = earlierYears();
   // An off switch can't be tapped on, so it carries its reason as a tip (aria-disabled, as segHtml does)
-  const missing = sameMissingYears();
-  const sameOff = s.closed || !earlier.length || missing.length > 0;
+  const benchMissing = !!STATE.bench && noMatch(STATE.bench), out = leftOut(), fix = earlier.filter(y => !noMatch(y));
+  const sameOff = s.closed || !earlier.length || benchMissing;
   const sameTip = s.closed ? 'A closed season compares full years'
     : !earlier.length ? 'Nothing earlier to compare with'
-    : missing.length ? `${SO_FAR.months} ${missing.join(' and ')} ${missing.length > 1 ? 'aren\'t' : 'isn\'t'} on file yet, so those years show their full year`
-    : `On: earlier years through ${thruText(s.k)}, like for like. Off: their full year`;
+    : benchMissing ? `${SO_FAR.months} ${STATE.bench} isn't on file, so ${STATE.bench} shows its full year${fix.length ? `. Compare to ${fix[fix.length - 1]} to use Same point` : ''}`
+    : `On: earlier years through ${thruText(s.k)}, like for like. Off: their full year${out.length ? `. ${leftOutText(out)}` : ''}`;
   const el = document.getElementById('t-ctl');
   const opt = (list, sel) => list.map(y => `<option value="${y}"${y === sel ? ' selected' : ''}>${y}</option>`).join('');
   el.innerHTML = `
@@ -2453,14 +2457,16 @@ function renderTotalControls() {
     <span class="sw-wrap"><button type="button" class="switch${samePointOn() ? ' on' : ''}" id="t-same" role="switch" aria-checked="${samePointOn()}"${sameOff ? ` aria-disabled="true" data-tip="${sameTip}"` : ''}>
       <span>Same point${s.closed ? '' : `<span class="lg-only"> (${thruText(s.k)})</span>`}</span><span class="sw-track"><span class="sw-knob"></span></span></button>${infoI(sameTip)}</span>
     ${earlier.length ? `<div class="cb-group cb-show"><span class="cb-k">Show</span><div class="pills" id="t-compare" aria-label="Years shown">${earlier.map(y =>
-      `<button type="button" data-y="${y}" class="${STATE.compare.has(y) ? 'active' : ''}" aria-pressed="${STATE.compare.has(y)}"${y === STATE.bench ? ' data-tip="The comparison year is always shown"' : ''}>${y}</button>`).join('')}</div></div>` : ''}`;
+      samePointOn() && noMatch(y)
+        ? `<button type="button" data-y="${y}" aria-pressed="false" aria-disabled="true" data-tip="${SO_FAR.months} ${y} isn't on file, so ${y} can't stand beside ${STATE.season} here. Turn Same point off to see its full year">${y}</button>`
+        : `<button type="button" data-y="${y}" class="${STATE.compare.has(y) ? 'active' : ''}" aria-pressed="${STATE.compare.has(y)}"${y === STATE.bench ? ' data-tip="The comparison year is always shown"' : ''}>${y}</button>`).join('')}</div></div>` : ''}`;
   document.getElementById('t-season').onchange = e => setSeason(+e.target.value);
   const bench = document.getElementById('t-bench');
   if (bench) bench.onchange = e => { STATE.bench = +e.target.value; STATE.compare.add(STATE.bench); renderAll(); };
-  document.getElementById('t-same').onclick = () => { if (sameMissingYears().length) return; STATE.samePoint = !STATE.samePoint; renderAll(); };
+  document.getElementById('t-same').onclick = () => { if (benchMissing) return; STATE.samePoint = !STATE.samePoint; renderAll(); };
   el.querySelectorAll('#t-compare button').forEach(b => b.onclick = () => {
     const y = +b.dataset.y;
-    if (y === STATE.bench) return;
+    if (y === STATE.bench || b.getAttribute('aria-disabled')) return;
     STATE.compare.has(y) ? STATE.compare.delete(y) : STATE.compare.add(y);
     renderAll();
   });
@@ -2488,7 +2494,7 @@ function renderTotalHeadline() {
     const verb = Math.abs(pct) < 2 ? 'on pace with' : pct > 0 ? 'ahead of' : 'behind';
     main = `${STATE.season} is ${verb} ${b} <span class="hl-delta ${pct >= 0 ? 'pos' : 'neg'}">${pct >= 0 ? '▲ +' : '▼ −'}${Math.abs(pct).toFixed(1)}%</span>`;
   }
-  el.innerHTML = `<span class="hl-main">${main}</span><span class="hl-sub">${fmtCurrency(cur)} vs ${fmtCurrency(prior)} ${label} · ${scope}${why ? ' · ' + why : ''}</span>`;
+  el.innerHTML = `<span class="hl-main">${main}</span><span class="hl-sub">${fmtCurrency(cur)} vs ${fmtCurrency(prior)} ${label} · ${scope}${why ? ' · ' + why : ''}${leftOut().length ? ' · ' + leftOutText(leftOut()) : ''}</span>`;
 }
 
 function renderTotalKPIs() {

@@ -7,7 +7,7 @@
 //
 // Run it locally:
 //   npm install --no-save playwright@1.63.0 && npx playwright install --only-shell chromium
-//   node tools/smoke.mjs [--out <screenshot folder>]
+//   node tools/smoke.mjs [--out <screenshot folder>] [--only <words in a check's name>]
 
 import { createServer } from 'node:http';
 import { readFile, mkdir, stat } from 'node:fs/promises';
@@ -19,10 +19,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { checkPages, masterList, slugOf } from './rep-pages.mjs';
+import { pretendSeason } from './pretend-season.mjs';
 
 const { values: args } = parseArgs({ options: {
   root: { type: 'string', default: resolve(dirname(fileURLToPath(import.meta.url)), '..') },
   out: { type: 'string', default: join(tmpdir(), 'rsd-dashboard-smoke') },
+  only: { type: 'string', default: '' },
 } });
 
 const VIEWPORTS = [{ width: 1280, height: 900 }, { width: 375, height: 812 }];
@@ -108,10 +110,12 @@ function stateProblems(state, tab) {
 
 // Opens a path of the site (index.html#<tab>, or a rep's /<name>) in a fresh browser tab, runs fn, and records
 // everything the page reported. lands: where a redirect must end up (a rep's link ends at ?rep=<name>).
-async function inPage(browser, vp, path, where, fn, { lands, allow404 } = {}) {
+async function inPage(browser, vp, path, where, fn, { lands, allow404, dataJs } = {}) {
+  if (!where.includes(args.only)) return;
   const problems = [];
   const context = await browser.newContext({ viewport: vp });
   const page = await context.newPage();
+  if (dataJs) await page.route(/\/data\.js(\?|$)/, r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: dataJs }));
   const url404 = allow404 ? `${ORIGIN}/${path}` : null;
   page.on('console', msg => { if (msg.type() === 'error') { const p = consoleProblem(msg, url404); if (p) problems.push(p); } });
   page.on('pageerror', err => problems.push(`uncaught error: ${firstLine(err)}`));
@@ -239,6 +243,52 @@ const checkSwitching = (browser, vp) => inPage(browser, vp, 'index.html#total', 
   }
 });
 
+// Same point at the start of a season (tools/pretend-season.mjs): last year has the same month on file, the years before
+// don't. They step aside, out loud, and never turn the switch off or stand there in full beside one month.
+const checkSamePoint = (browser, vp, p) => inPage(browser, vp, 'index.html#total', `${size(vp)} Same point in January ${p.now} (pretend)`, async (page, problems) => {
+  const look = () => within(ANSWER_MS, 'the page', page.evaluate(() => {
+    const el = id => document.getElementById(id), sw = el('t-same'), text = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
+    const growth = document.querySelector('#t-lb-sort button[data-s="growth"]');
+    return { on: sw.getAttribute('aria-checked') === 'true', off: sw.getAttribute('aria-disabled') === 'true', tip: sw.dataset.tip || '', headline: text(el('t-headline')),
+      cols: [...document.querySelectorAll('#t-grid thead th')].map(text).filter(t => /^20\d\d/.test(t)),
+      lb: [...document.querySelectorAll('#t-lb-body thead th.yr')].map(text), cards: [...document.querySelectorAll('#t-kpis .kcard')].map(text),
+      chips: Object.fromEntries([...document.querySelectorAll('#t-compare button')].map(b => [b.dataset.y, { on: b.classList.contains('active'), off: b.getAttribute('aria-disabled') === 'true', tip: b.dataset.tip || '' }])),
+      growthOff: growth.getAttribute('aria-disabled') === 'true' };
+  }));
+  const want = (ok, what, got) => { if (!ok) problems.push(`${what} (got ${JSON.stringify(got)})`); };
+  const years = list => list.map(t => +t.slice(0, 4)).join(), oldest = p.older[0];
+  problems.push(...stateProblems(await settle(page), 'total'));
+  const a = await look(), pct = ((p.event[p.now] - p.event[p.last]) / p.event[p.last] * 100).toFixed(1);
+  want(a.on && !a.off, 'Same point is on and can be tapped', { on: a.on, off: a.off, tip: a.tip });
+  want(years(a.cols) === `${p.last},${p.now}` && /Jan/.test(a.cols[0]) && /so far/.test(a.cols[1]), `the table is January ${p.last} beside January ${p.now} and no other year`, a.cols);
+  want(years(a.lb) === `${p.last},${p.now}`, 'so is the leaderboard', a.lb);
+  want(a.headline.includes(`+${pct}%`), `the headline is January against January (+${pct}%)`, a.headline);
+  want(new RegExp(`${p.older.join('.*')} (is|are) left out`).test(a.headline), `it says ${p.older.join(' and ')} left out`, a.headline);
+  for (const y of p.older) want(a.chips[y] && !a.chips[y].on && a.chips[y].off && /isn't on file/.test(a.chips[y].tip), `${y}'s button is off and says why`, a.chips);
+  want(!a.growthOff, 'Biggest growth works', a.growthOff);
+  await shoot(page, `${size(vp)}-same-point`);
+  await page.click('#t-same', { timeout: LOAD_MS });
+  const b = await look();
+  want(!b.on && !b.off, 'it turns off', b);
+  want(years(b.cols) === [...p.older, p.last, p.now].join() && b.cols.filter(t => /full year/.test(t)).length === p.older.length + 1, 'and every year is back, in full', b.cols);
+  want(b.growthOff && !/ahead of|behind|on pace/.test(b.headline) && b.cards.slice(0, 2).every(t => !/▲|▼/.test(t)), 'a month beside a full year is a share, never up or down', { headline: b.headline, cards: b.cards });
+  await page.click('#t-same', { timeout: LOAD_MS });
+  want((await look()).on, 'and on again', null);
+  await page.selectOption('#t-bench', String(oldest));
+  const c = await look();
+  want(!c.on && c.off && new RegExp(`${oldest} isn't on file`).test(c.tip), `against ${oldest} it is off and says why`, { on: c.on, off: c.off, tip: c.tip });
+  want(c.growthOff && !/ahead of|behind|on pace/.test(c.headline), 'and nothing is called up or down', c.headline);
+  await page.selectOption('#t-bench', String(p.last));
+  want((await look()).on, `back to ${p.last}, back on`, null);
+  for (const tab of [...TABS.slice(1), TABS[0]]) {
+    await page.click(`.nav button[data-view="${tab}"]`, { timeout: LOAD_MS });
+    const st = await settle(page);
+    if (st.view !== `${tab}-view`) problems.push(`tapping ${tab} did not open it (showing ${st.view || 'no view'})`);
+    const odd = await within(ANSWER_MS, 'the page', page.evaluate(() => ((document.querySelector('.view.active') || document.body).innerText.match(/NaN|undefined|Infinity|\$null/g) || [])));
+    if (odd.length) problems.push(`${tab} shows ${[...new Set(odd)].join(', ')}`);
+  }
+}, { dataJs: p.js });
+
 // --- Report ----------------------------------------------------------------------------------------
 function report() {
   const failed = results.filter(r => r.problems.length);
@@ -268,10 +318,12 @@ try {
   await mkdir(args.out, { recursive: true });
   const team = await masterList(ROOT);
   results.push({ where: 'rep pages match the core team (tools/rep-pages.mjs --check)', problems: await checkPages(ROOT) });
+  const pretend = pretendSeason(await readFile(join(ROOT, 'data.js'), 'utf8'));
   browser = await chromium.launch();
   for (const vp of VIEWPORTS) {
     for (const tab of TABS) await checkTab(browser, vp, tab);
     await checkSwitching(browser, vp);
+    await checkSamePoint(browser, vp, pretend);
   }
   // Every rep's own link on a phone, where reps read it; one at desktop size; then the two fallbacks.
   const [phone, desktop] = [VIEWPORTS[1], VIEWPORTS[0]];
@@ -282,8 +334,8 @@ try {
   const solo = team.find((n, i) => firsts.indexOf(firsts[i]) === firsts.lastIndexOf(firsts[i]));
   if (solo) await checkFirstName(browser, phone, slugOf(solo.split(' ')[0]), solo);
   await checkUnknown(browser, phone, team.length);
-  const want = VIEWPORTS.length * TABS.length + team.length + 1;
-  if (results.every(r => !r.problems.length) && shots.length !== want) {
+  const want = VIEWPORTS.length * (TABS.length + 1) + team.length + 1;
+  if (!args.only && results.every(r => !r.problems.length) && shots.length !== want) {
     results.push({ where: 'smoke check', problems: [`expected ${want} screenshots, took ${shots.length}`] });
   }
 } catch (err) {
