@@ -33,13 +33,15 @@ each earlier year. It is never in `campaigns_available`; the page adds it as a "
 everywhere (a rep's headline number, sentence, rank, On pace for, Where I'm heading, the Total tab, Plan's pace),
 and every earlier year is compared at the same point (C1–C2 + Sep–Oct against C1–C2 + Sep–Oct). Those months count
 their event sales as their Total (outside-the-booth sales for them land with the campaign's workbook at its close),
-measured the same way in every year. The projection divides the year so far by the share of the year the rep
+measured the same way in every year. A year whose same months aren't on file is left out while **Same point** is on, and the
+page says so (2026-12-23); the switch goes off only when the year in **Compare to** has none, and then every year shows in
+full, as progress and never as up or down. The projection divides the year so far by the share of the year the rep
 usually has done by the end of that month (their own last two years, else the team's), never less than what is
 sold; the months count only on top of every closed campaign a rep has Total Sales for. Also: the open campaign's
 card on Campaigns, a "so far" leaderboard under the cards, and the open cell of How I got here. The rep page's
 masthead reads "Numbers through Oct 31 · next update Dec 8".
 `index.html` is edited by hand and never touched by the intake.
-Every PR (the intake's too) and every push to main runs the **Dashboard smoke check** (`.github/workflows/smoke.yml`, `tools/smoke.mjs`): it opens each tab at desktop and phone size, then every rep's own link on a phone, and goes red on a console error, the load-error message, an empty Total leaderboard, a frozen page, a core rep without a page (or a page for someone off the team), or a link that opens anyone but that rep. Its `dashboard-screenshots` artifact shows what will publish, every rep's page included; don't merge a red one.
+Every PR (the intake's too) and every push to main runs the **Dashboard smoke check** (`.github/workflows/smoke.yml`, `tools/smoke.mjs`): it opens each tab at desktop and phone size, then every rep's own link on a phone, and goes red on a console error, the load-error message, an empty Total leaderboard, a frozen page, Same point failing on a made-up January (`tools/pretend-season.mjs`), a core rep without a page (or a page for someone off the team), or a link that opens anyone but that rep. Its `dashboard-screenshots` artifact shows what will publish, every rep's page included; don't merge a red one.
 
 ## Personal links
 
